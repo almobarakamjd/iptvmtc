@@ -45,9 +45,10 @@ import java.util.concurrent.TimeUnit;
 /**
  * «يدا المساعد» (طلب أبي فيصل 2026-11-29: «اجعل الذكاء في التطبيق بصلاحيات لا نهائية ويستأذنني في كل
  * ما يفعل فقط»): يقرأ المساعد الشاشة الظاهرة في أي تطبيق ويضغط ويكتب ويمرّر ويفتح أي تطبيق أو نشاط أو
- * صفحة إعدادات وينفّذ أوامر الصدفة وينزّل ملفات APK ويثبّتها. القيد الوحيد: نافذة استئذان تظهر فوق كل
- * التطبيقات قبل كل إجراء (نعم / نعم لكل خطوات هذا الطلب / لا)، ومهلتها 90 ثانية ثم تُعدّ رفضاً.
- * القراءة (الشاشة) والانتظار بلا استئذان لأنهما لا يغيّران شيئاً.
+ * صفحة إعدادات وينفّذ أوامر الصدفة وينزّل ملفات APK ويثبّتها. القيد الوحيد: الاستئذان، وهو عن مجموعة
+ * الأعمال لا عن كل خطوة (توضيح أبي فيصل في اليوم نفسه): المساعد يعرض خطته كاملة بـask_permission في نافذة
+ * فوق كل التطبيقات (نعم / لا، ومهلتها 90 ثانية ثم تُعدّ رفضاً)، فإن وافق نفّذ خطواتها كلها بلا سؤال آخر.
+ * وإن بدأ بإجراء بلا خطة موافَق عليها استؤذن عن ذلك الإجراء وحده. القراءة والانتظار بلا استئذان.
  *
  * قراءة الشاشة والضغط يمرّان بخدمة الإتاحة ({@link RemoteKeyAccessibilityService})، فلا يعملان إلا وهي
  * مفعّلة. وما سواهما (الفتح، الصدفة، التثبيت) يعمل بدونها ما وُجدت وسيلة لعرض الاستئذان.
@@ -55,13 +56,16 @@ import java.util.concurrent.TimeUnit;
 final class AiHands {
 
     static final List<String> ACTIONS = Arrays.asList(
-            "read_screen", "wait", "click", "focus", "type", "scroll", "tap", "key",
+            "read_screen", "wait", "ask_permission", "click", "focus", "type", "scroll", "tap", "key",
             "launch_app", "open_url", "open_settings", "intent", "shell", "install_apk");
 
     private static final String NEED_SVC = "لم يُنفَّذ: يلزم تفعيل خدمة myTv+ في «تسهيل الاستخدام» من إعدادات "
             + "الجهاز (وبعد تحديث التطبيق قد يلزم إطفاؤها وتشغيلها مرة)";
 
-    /** «نعم لكل خطوات هذا الطلب»: يُصفَّر عند بدء كل طلب جديد */
+    private static final String NO_WAY = "لم يُنفَّذ: لا وسيلة لعرض الاستئذان على الشاشة. يلزم تفعيل خدمة myTv+ في "
+            + "«تسهيل الاستخدام» أو منح إذن «الظهور فوق التطبيقات»، أو أن يكون myTv+ هو الظاهر.";
+
+    /** وافق أبو فيصل على مجموعة الأعمال الجارية: يُصفَّر عند بدء كل طلب جديد وعند كل استئذان جديد */
     static volatile boolean allowAll;
 
     private static final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
@@ -84,12 +88,26 @@ final class AiHands {
             return "انتظرتُ";
         }
         if (!ACTIONS.contains(action)) return "أمر غير معروف: " + action;
+        if ("ask_permission".equals(action)) {
+            allowAll = false;
+            if (value.trim().length() == 0) return "اكتب في value ما ستفعله في هذه المجموعة";
+            int c = ask(app, value.trim(), why);
+            RemoteLog.log("hands", "ask_permission consent=" + c + " plan=" + cut(value, 400));
+            if (c < 0) return NO_WAY;
+            if (c == 0) return "رفض أبو فيصل هذه المجموعة (أو انتهت مهلة الاستئذان). لا تنفّذ شيئاً منها، واسأله ماذا يريد.";
+            allowAll = true;
+            JSONObject a = new JSONObject();
+            a.put("action", "استئذان");
+            a.put("reason", cut(value.trim(), 300));
+            a.put("result", "وافق");
+            actions.put(a);
+            return "وافق أبو فيصل. نفّذ خطوات هذه المجموعة كلها بلا سؤال آخر. وما خرج عمّا وصفتَه فاستأذن له بمجموعة جديدة.";
+        }
 
         String desc = describe(svc, action, target, value);
         int consent = ask(app, desc, why);
         RemoteLog.log("hands", action + " target=" + target + " value=" + cut(value, 200) + " consent=" + consent);
-        if (consent < 0) return "لم يُنفَّذ: لا وسيلة لعرض الاستئذان على الشاشة. يلزم تفعيل خدمة myTv+ في «تسهيل "
-                + "الاستخدام» أو منح إذن «الظهور فوق التطبيقات»، أو أن يكون myTv+ هو الظاهر.";
+        if (consent < 0) return NO_WAY;
         if (consent == 0) return "رفض أبو فيصل هذا الإجراء (أو انتهت مهلة الاستئذان). لا تكرره، واسأله ماذا يريد.";
 
         Thread.sleep(350);   // لتزول نافذة الاستئذان ويعود التركيز لما تحتها
@@ -191,8 +209,8 @@ final class AiHands {
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
                 box.addView(row);
-                final String[] labels = {"نعم", "نعم لكل خطوات هذا الطلب", "لا"};
-                final int[] values = {1, 2, 0};
+                final String[] labels = {"نعم", "لا"};
+                final int[] values = {1, 0};
                 Button first = null;
                 for (int i = 0; i < labels.length; i++) {
                     final int v = values[i];
@@ -252,7 +270,6 @@ final class AiHands {
                 ui.post(() -> { if (close[0] != null) close[0].run(); });
             }
         } catch (InterruptedException ignored) {}
-        if (answer[0] == 2) { allowAll = true; return 1; }
         return answer[0];
     }
 
