@@ -431,7 +431,22 @@ final class AiHands {
                         || a.contains("MANAGE_OVERLAY")) {
                     in.setData(Uri.parse("package:" + (target.length() > 0 ? target : app.getPackageName())));
                 }
-                return start(app, svc, in, "فُتحت صفحة الإعدادات");
+                String res = start(app, svc, in, "فُتحت صفحة الإعدادات");
+                if (!res.startsWith("لم يُنفَّذ")) return res;
+                // أجهزة التلفاز والبوكسات (ومنها المقلَّدة) قد لا تعرّف الإجراء القياسي: نفتح تطبيق الإعدادات نفسه
+                android.content.pm.PackageManager pm = app.getPackageManager();
+                for (String pkg : new String[]{"com.android.tv.settings", "com.android.settings",
+                        "com.google.android.tv.settings", "com.xiaomi.mitv.settings", "com.tcl.settings"}) {
+                    Intent li = pm.getLeanbackLaunchIntentForPackage(pkg);
+                    if (li == null) li = pm.getLaunchIntentForPackage(pkg);
+                    if (li == null) {
+                        li = new Intent(Intent.ACTION_MAIN).setPackage(pkg);
+                        if (pm.resolveActivity(li, 0) == null) continue;
+                    }
+                    String r2 = start(app, svc, li, "فُتح تطبيق الإعدادات " + pkg + " (الإجراء " + a + " غير معرَّف في هذا الجهاز)");
+                    if (!r2.startsWith("لم يُنفَّذ")) return r2;
+                }
+                return res + "\nجرّب shell بالأمر: pm list packages | grep -i settings ثم launch_app أو intent.";
             }
             case "intent": {
                 JSONObject o = new JSONObject(value);
