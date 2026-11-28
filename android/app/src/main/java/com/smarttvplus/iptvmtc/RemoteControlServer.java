@@ -110,6 +110,14 @@ class RemoteControlServer {
         if ("/media/mute".equals(path)) return mediaKey(KeyEvent.KEYCODE_VOLUME_MUTE);
         if ("/launch".equals(path)) return launch(uri.getQueryParameter("pkg"));
         if ("/open".equals(path)) return openUrl(uri.getQueryParameter("url"));
+        // رسالة إلى «المساعد الذكي» من اللابتوب: ينفّذها بأدواته، ويستأذن على شاشة التلفاز قبل كل إجراء
+        if ("/ai".equals(path)) {
+            String q = uri.getQueryParameter("q");
+            if (q == null || q.trim().length() == 0) return "{\"error\":\"missing_q\"}";
+            String err = AiDoctor.start("chat", q.trim());
+            return err.length() == 0 ? "{\"ok\":true}" : "{\"error\":" + org.json.JSONObject.quote(err) + "}";
+        }
+        if ("/ai/state".equals(path)) return AiDoctor.stateJson();
         return "{\"error\":\"not_found\"}";
     }
 

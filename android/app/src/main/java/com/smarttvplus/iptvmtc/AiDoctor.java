@@ -55,6 +55,8 @@ final class AiDoctor {
     private static final int AUTO_PER_DAY = 4;
     private static final long SAME_ERROR_MS = 24 * 3600 * 1000L;
     private static final int MAX_ROUNDS = 8;
+    /** في المحادثة: مهمة على الشاشة (قراءة ثم ضغط ثم قراءة…) تحتاج جولات كثيرة */
+    private static final int MAX_ROUNDS_CHAT = 40;
     private static final int MAX_NOTES = 30;
     private static final int MAX_HISTORY = 8;
     private static final int MAX_CHAT = 40;
@@ -170,6 +172,7 @@ final class AiDoctor {
         long startedAt = SystemClock.elapsedRealtime();
         try { app.startForegroundService(new Intent(app, AiService.class)); } catch (Exception ignored) {}
 
+        AiHands.allowAll = false;   // الاستئذان يبدأ من جديد مع كل طلب
         JSONArray actions = new JSONArray();
         String report = "", error = "";
         long[] tokens = new long[2];
@@ -255,7 +258,17 @@ final class AiDoctor {
             + "channel_next أو channel_previous، وإن طلب اشتراكاً آخر فاستعمل open_profile. أبو فيصل يعود "
             + "إلى شاشة المساعد ليكلّمك، فكون الشاشة الحالية screen-ai لا يعني أن أمراً سابقاً لم يُنفَّذ؛ "
             + "صدّق ما أعادته الأداة وقتها. رسائله قد تأتي من التعرف على الكلام فتحمل أخطاء سمع؛ افهم "
-            + "المقصود من السياق، واسأله إن التبس عليك أمر له أثر.";
+            + "المقصود من السياق، واسأله إن التبس عليك أمر له أثر.\n\n"
+            + "وفي المحادثة تملك أداة device، وهي يداك في الجهاز كله خارج myTv+ وداخله: تقرأ الشاشة الظاهرة في "
+            + "أي تطبيق، وتضغط وتكتب وتمرّر، وتفتح أي تطبيق أو صفحة إعدادات أو نشاط، وتنفّذ أوامر الصدفة، "
+            + "وتنزّل ملفات APK وتثبّتها. لا حدّ لما تطلبه بها إلا ما يرفضه نظام الجهاز نفسه. والقيد الوحيد "
+            + "وضعه أبو فيصل: كل إجراء منها يظهر له على الشاشة قبل تنفيذه فيوافق أو يرفض، وهذا تفعله الأداة "
+            + "نفسها فلا تسأله أنت في النص قبل كل خطوة. اكتب في why سبب الخطوة بجملة قصيرة يفهمها. إن رفض "
+            + "خطوة فلا تعدها ولا تلتفّ عليها بطريق آخر، وقف واسأله. اعمل هكذا: read_screen أولاً، ثم إجراء "
+            + "واحد، ثم read_screen لترى أثره، وهكذا حتى يتم المطلوب؛ لا تفترض أن ضغطة نجحت قبل أن ترى "
+            + "الشاشة بعدها. وحين يطلب أبو فيصل شيئاً في الجهاز (تثبيت تطبيق، تغيير إعداد، تسجيل دخول، "
+            + "تنقل في تطبيق آخر) فنفّذه بهذه الأداة ولا تقل إنه خارج صلاحياتك. ولا تكتب كلمة مرور أو رمزاً "
+            + "لم يعطك إياه أبو فيصل في هذه المحادثة.";
 
     private static String converse(String mode, String question, JSONArray actions, long[] tokens) throws Exception {
         final List<String> secrets = secrets();
@@ -309,7 +322,8 @@ final class AiDoctor {
         for (Tool t : tools("chat".equals(mode))) b.addTool(t);
 
         StringBuilder text = new StringBuilder();
-        for (int round = 0; round < MAX_ROUNDS; round++) {
+        final int maxRounds = "chat".equals(mode) ? MAX_ROUNDS_CHAT : MAX_ROUNDS;
+        for (int round = 0; round < maxRounds; round++) {
             step = round == 0 ? "يدرس السجلّ…" : step;
             MainActivity.notifyAi();
             Message msg = client.messages().create(b.build());
@@ -345,7 +359,7 @@ final class AiDoctor {
                         .build()));
             }
             b.addMessage(MessageParam.builder().role(MessageParam.Role.USER).contentOfBlockParams(results).build());
-            if (round == MAX_ROUNDS - 2) {
+            if (round == maxRounds - 2) {
                 b.addMessage(MessageParam.builder().role(MessageParam.Role.USER)
                         .content("هذه آخر جولة: اكتب التقرير النهائي الآن بلا أدوات.").build());
             }
@@ -444,6 +458,34 @@ final class AiDoctor {
                     + "الحالة). الاشتراكات: list_profiles يعدّدها، open_profile يفتح واحداً (value رقمه في القائمة "
                     + "أو اسمه). يعيد نتيجة الأمر.",
                     tvProps, "action", "value"));
+
+            Map<String, Object> devEnum = prop("string", "الإجراء");
+            devEnum.put("enum", AiHands.ACTIONS);
+            Map<String, Object> devProps = new HashMap<>();
+            devProps.put("action", devEnum);
+            devProps.put("target", prop("string", "العنصر: رقمه من آخر read_screen (مثل 12) أو نص ظاهر عليه. فارغ إن لم يلزم"));
+            devProps.put("value", prop("string", "قيمة الإجراء إن احتاجها، وإلا نص فارغ"));
+            devProps.put("why", prop("string", "سبب هذه الخطوة في جملة قصيرة تُعرض لأبي فيصل في نافذة الاستئذان"));
+            list.add(tool("device", "يداك في الجهاز كله. كل إجراء عدا read_screen وwait يُعرض على أبي فيصل "
+                    + "ليوافق قبل تنفيذه، والأداة تعيد «رفض» إن لم يوافق. "
+                    + "read_screen: يعيد التطبيق الظاهر وعناصر شاشته مرقّمة (النص، هل يُضغط، أين المؤشر، موضعه). "
+                    + "wait: ينتظر (value ثوانٍ من 1 إلى 15) ريثما تتغير الشاشة. "
+                    + "click: يضغط العنصر target. focus: ينقل مؤشر الريموت إليه. "
+                    + "type: يكتب value في الحقل target. "
+                    + "scroll: يمرّر القائمة target أو أول قائمة في الشاشة (value: forward أو backward). "
+                    + "tap: يلمس نقطة (value مثل 640,360) حين لا يُضغط العنصر بـclick. "
+                    + "key: زر عام (value: back، home، recents، notifications، quick_settings، power_dialog، "
+                    + "وعلى أندرويد 13 فأعلى up وdown وleft وright وcenter). "
+                    + "launch_app: يفتح تطبيقاً (value حزمته من list_apps). open_url: يفتح رابطاً. "
+                    + "open_settings: يفتح صفحة إعدادات (value اسم الإجراء مثل android.settings.SETTINGS أو "
+                    + "android.settings.WIFI_SETTINGS أو android.settings.ACCESSIBILITY_SETTINGS أو "
+                    + "android.settings.APPLICATION_DETAILS_SETTINGS مع target حزمة التطبيق). "
+                    + "intent: يشغّل أي نشاط أو يرسل بثاً (value نص JSON بمفاتيح action وdata وpackage وclass و"
+                    + "category وextras وtype، وtype يساوي broadcast للبث). "
+                    + "shell: ينفّذ أمر صدفة بصلاحيات التطبيق (getprop، pm list packages، ls، cat) ويعيد ناتجه. "
+                    + "install_apk: ينزّل ملف APK من الرابط value ويفتح تثبيته، ثم تظهر شاشة تأكيد النظام "
+                    + "فتضغط «تثبيت» بـclick.",
+                    devProps, "action", "target", "value", "why"));
 
             Map<String, Object> findKind = prop("string", "أين يُبحث");
             findKind.put("enum", Arrays.asList("live", "vod", "series", "all"));
@@ -545,6 +587,10 @@ final class AiDoctor {
                 actions.put(a);
                 return res;
             }
+            case "device":
+                step = "يعمل في الجهاز: " + in.optString("action", "") + "…";
+                MainActivity.notifyAi();
+                return AiHands.run(app, in, actions);
             case "tv_control": {
                 String action = in.optString("action", "");
                 if (!TV_ACTIONS.contains(action)) return "أمر غير معروف: " + action;

@@ -459,7 +459,7 @@ public class MainActivity extends Activity {
 
     /* ---------- المساعد الذكي (AiDoctor) ---------- */
 
-    private static volatile MainActivity current;
+    static volatile MainActivity current;
 
     /** جسر شاشة «المساعد الذكي» */
     private class AiBridge {

@@ -12,6 +12,9 @@ public class InstallResultReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        RemoteLog.log("install", "status=" + status + " pkg="
+                + intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME) + " msg="
+                + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
         switch (status) {
             case PackageInstaller.STATUS_PENDING_USER_ACTION: {
                 Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);

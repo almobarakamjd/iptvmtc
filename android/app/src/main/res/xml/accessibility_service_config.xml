@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- إعداد خدمة الإتاحة الخاصة بتبديل القنوات بالريموت (RemoteKeyAccessibilityService).
      canRequestFilterKeyEvents هو الإذن الحقيقي المهم هنا — يسمح لخدمتنا تعترض ضغطات الريموت
-     حتى وتطبيق آخر (VLC/MX) هو من له التركيز على الشاشة. لا نطلب أي صلاحية قراءة محتوى الشاشة. -->
+     حتى وتطبيق آخر (VLC/MX) هو من له التركيز على الشاشة.
+     canRetrieveWindowContent وcanPerformGestures (2026-11-29): «يدا المساعد» (AiHands) تقرأ الشاشة
+     وتضغط في أي تطبيق، وكل إجراء باستئذان أبي فيصل على الشاشة. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
-    android:accessibilityFlags="flagRequestFilterKeyEvents"
+    android:accessibilityFlags="flagRequestFilterKeyEvents|flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
+    android:accessibilityFeedbackType="feedbackGeneric"
     android:canRequestFilterKeyEvents="true"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
     android:notificationTimeout="100"
     android:description="@string/remote_zap_service_desc" />
