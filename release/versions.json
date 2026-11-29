@@ -1,9 +1,9 @@
 {
   "mytv": {
-    "versionCode": 30,
-    "versionName": "1.7.14",
+    "versionCode": 31,
+    "versionName": "1.7.15",
     "url": "https://github.com/almobarakamjd/iptvmtc/releases/download/v1.0.0/SmartTVPlus.apk",
-    "notes": "المساعد يعمل في الجهاز كله: يقرأ الشاشة ويضغط ويثبّت ويفتح الإعدادات، باستئذانك عن كل مجموعة أعمال.",
+    "notes": "طريقة تثبيت ثانية للأجهزة التي ترفض التحديث برسالة «تحليل الحزمة»، والمساعد يعمل في الجهاز كله باستئذانك.",
     "mobileUrl": "https://github.com/almobarakamjd/iptvmtc/releases/download/v1.0.0/myTvMobile.apk"
   },
   "player": {
