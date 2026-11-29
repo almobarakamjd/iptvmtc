@@ -478,7 +478,7 @@ final class AiHands {
             case "shell":
                 return shell(value);
             case "install_apk":
-                return install(app, value.trim());
+                return install(app, value.trim(), target.trim());
             default:
                 return "أمر غير معروف: " + action;
         }
@@ -563,7 +563,7 @@ final class AiHands {
     }
 
     /** ينزّل APK ويفتح جلسة تثبيت. شاشة تأكيد النظام تظهر بعدها، ونتيجتها في السجلّ بالوسم install. */
-    private static String install(Context app, String url) throws Exception {
+    private static String install(Context app, String url, String target) throws Exception {
         if (!url.startsWith("http")) return "لم يُنفَّذ: يلزم رابط http لملف APK";
         if (Build.VERSION.SDK_INT >= 26 && !app.getPackageManager().canRequestPackageInstalls()) {
             return "لم يُنفَّذ: myTv+ غير مسموح له بتثبيت التطبيقات. افتح الإذن بـopen_settings والقيمة "
@@ -577,27 +577,11 @@ final class AiHands {
         try (FileOutputStream o = new FileOutputStream(apk)) { o.write(data); }
         android.content.pm.PackageInfo pi = app.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
         if (pi == null) return "لم يُثبَّت: الملف المنزَّل (" + data.length + " بايت) ليس APK صالحاً لهذا الجهاز";
-        RemoteLog.log("install", "ai session for " + pi.packageName + " " + pi.versionName + " size=" + data.length);
-
-        PackageInstaller installer = app.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(pi.packageName);
-        int sessionId = installer.createSession(params);
-        try (PackageInstaller.Session session = installer.openSession(sessionId)) {
-            try (InputStream in = new FileInputStream(apk);
-                 OutputStream out = session.openWrite("app", 0, apk.length())) {
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                session.fsync(out);
-            }
-            Intent cb = new Intent(app, InstallResultReceiver.class).setAction(UpdateManager.ACTION_INSTALL_RESULT);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-            if (Build.VERSION.SDK_INT >= 31) flags |= 0x02000000;   // FLAG_MUTABLE
-            session.commit(PendingIntent.getBroadcast(app, sessionId, cb, flags).getIntentSender());
-        }
-        return "نُزّل " + pi.packageName + " " + pi.versionName + " وفُتحت جلسة التثبيت. ستظهر شاشة تأكيد النظام: "
-                + "انتظر ثانيتين ثم اقرأ الشاشة واضغط «تثبيت». نتيجة التثبيت تظهر في السجلّ بالوسم install.";
+        String way = UpdateManager.installApk(app, apk, "view".equals(target), false);
+        return "نُزّل " + pi.packageName + " " + pi.versionName + " وفُتح تثبيته (الطريقة: " + way + "). ستظهر شاشة "
+                + "تأكيد النظام: انتظر ثانيتين ثم اقرأ الشاشة واضغط «تثبيت». وإن ظهرت «حدثت مشكلة أثناء تحليل "
+                + "الحزمة» فأغلقها وأعد install_apk بالرابط نفسه وtarget يساوي view. نتيجة الجلسة تظهر في السجلّ "
+                + "بالوسم install.";
     }
 
     private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n) + "…" : s; }

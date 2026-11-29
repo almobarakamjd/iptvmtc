@@ -25,6 +25,7 @@ public class InstallResultReceiver extends BroadcastReceiver {
                 break;
             }
             case PackageInstaller.STATUS_SUCCESS:
+                UpdateManager.clearPending(context);
                 Toast.makeText(context, "تم التثبيت ✓", Toast.LENGTH_LONG).show();
                 break;
             default: {

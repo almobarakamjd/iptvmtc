@@ -86,6 +86,13 @@
             android:exported="true"
             android:grantUriPermissions="true" />
 
+        <!-- يسلّم ملف APK المنزَّل لمثبّت النظام (طريقة التثبيت الثانية، للأجهزة التي ترفض جلسة التثبيت) -->
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="${applicationId}.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- يزود مشغّل Player+ ببيانات الفيلم (الاسم الحقيقي، السنة، TMDB) برقم البث عند الحاجة -->
         <provider
             android:name=".MetaProvider"

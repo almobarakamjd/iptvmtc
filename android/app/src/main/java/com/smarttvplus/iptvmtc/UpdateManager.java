@@ -216,18 +216,72 @@ public class UpdateManager {
         }).start();
     }
 
-    /** يُستدعى من onResume — يكمل التثبيت بعد رجوع المستخدم من شاشة السماح */
+    /** يُستدعى من onResume — يكمل التثبيت بعد رجوع المستخدم من شاشة السماح، ويعرض الطريقة الثانية إن لم يتم تثبيت */
     public void onResume() {
         Runnable r = pendingAfterPermission;
         if (r != null && (Build.VERSION.SDK_INT < 26 || act.getPackageManager().canRequestPackageInstalls())) {
             pendingAfterPermission = null;
             ui.postDelayed(r, 400);
         }
+        ui.postDelayed(this::offerSecondWay, 1500);
+    }
+
+    /**
+     * جلسة تثبيت فُتحت ورجع المستخدم والنسخة لم تُثبَّت: إما ألغى، وإما رفضها مثبّت الجهاز («حدثت مشكلة أثناء
+     * تحليل الحزمة» على بوكس المجلس، بلا أي نتيجة تعود إلينا). نعرض مرة واحدة التثبيت بطريقة المتصفح، فإن
+     * اختارها صارت طريقة هذا الجهاز الدائمة.
+     */
+    private void offerSecondWay() {
+        if (act.isFinishing() || !act.hasWindowFocus()) return;
+        final String path = prefs.getString("pendingPath", "");
+        if (path.length() == 0) return;
+        String pkg = prefs.getString("pendingPkg", "");
+        long code = prefs.getLong("pendingCode", 0);
+        // شاشة تأكيد النظام ما زالت أمامنا أو لم تُفتح بعد: لا نحكم قبل مرور وقت كافٍ على فتح الجلسة
+        if (System.currentTimeMillis() - prefs.getLong("pendingAt", 0) < 4000) return;
+        clearPending(act);
+        final File apk = new File(path);
+        if (installedVersion(pkg) >= code || !apk.isFile()) return;
+        RemoteLog.log("install", "session did not install " + pkg + " " + code + " -> offer view");
+        AlertDialog d = new AlertDialog.Builder(act)
+                .setTitle("لم يكتمل التثبيت")
+                .setMessage("لم يُثبَّت التحديث بالطريقة الأولى. بعض الأجهزة ترفضها برسالة «حدثت مشكلة أثناء تحليل الحزمة».\n\nأجرّب الطريقة الثانية؟")
+                .setPositiveButton("جرّب", (x, w) -> {
+                    prefs.edit().putBoolean("viewInstall", true).apply();
+                    try { installByView(act, apk); }
+                    catch (Exception e) { toast("تعذر فتح المثبّت: " + e.getMessage()); }
+                })
+                .setNegativeButton("إلغاء", null)
+                .create();
+        d.show();
+        if (d.getButton(AlertDialog.BUTTON_POSITIVE) != null) d.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+    }
+
+    static void clearPending(Context ctx) {
+        ctx.getSharedPreferences("updates", Context.MODE_PRIVATE).edit()
+                .remove("pendingPath").remove("pendingPkg").remove("pendingCode").remove("pendingAt").apply();
     }
 
     private void install(File apk) throws Exception {
-        PackageInstaller installer = act.getPackageManager().getPackageInstaller();
+        installApk(act, apk, false, true);
+    }
+
+    /**
+     * يفتح تثبيت الملف. الطريقة الأولى جلسة PackageInstaller، والثانية (forceView، أو متى اختيرت لهذا الجهاز)
+     * تسليم الملف لمثبّت النظام برابط content:// كما يفعل المتصفح.
+     * @param track يسجّل الجلسة لتُعرض الطريقة الثانية إن لم يتم التثبيت
+     * @return "view" أو "session"
+     */
+    static String installApk(Context ctx, File apk, boolean forceView, boolean track) throws Exception {
+        SharedPreferences prefs = ctx.getSharedPreferences("updates", Context.MODE_PRIVATE);
+        if (forceView || prefs.getBoolean("viewInstall", false)) {
+            installByView(ctx, apk);
+            return "view";
+        }
+        PackageInfo info = ctx.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
+        PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        if (info != null) params.setAppPackageName(info.packageName);
         int sessionId = installer.createSession(params);
         try (PackageInstaller.Session session = installer.openSession(sessionId)) {
             try (InputStream in = new FileInputStream(apk);
@@ -237,12 +291,29 @@ public class UpdateManager {
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 session.fsync(out);
             }
-            Intent cb = new Intent(act, InstallResultReceiver.class).setAction(ACTION_INSTALL_RESULT);
+            Intent cb = new Intent(ctx, InstallResultReceiver.class).setAction(ACTION_INSTALL_RESULT);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 31) flags |= 0x02000000; // FLAG_MUTABLE: النظام يضيف نتيجة التثبيت
-            PendingIntent pi = PendingIntent.getBroadcast(act, sessionId, cb, flags);
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, sessionId, cb, flags);
+            if (track && info != null) {
+                long code = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+                prefs.edit().putString("pendingPath", apk.getPath()).putString("pendingPkg", info.packageName)
+                        .putLong("pendingCode", code).putLong("pendingAt", System.currentTimeMillis()).apply();
+            }
             session.commit(pi.getIntentSender());
         }
+        RemoteLog.log("install", "session " + (info != null ? info.packageName + " " + info.versionName : "?")
+                + " size=" + apk.length());
+        return "session";
+    }
+
+    /** طريقة المتصفح: مثبّت النظام يقرأ الملف من ApkProvider بإذن مؤقت */
+    static void installByView(Context ctx, File apk) {
+        RemoteLog.log("install", "view " + apk.getName() + " size=" + apk.length());
+        Intent i = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(ApkProvider.uriFor(ctx, apk), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(i);
     }
 
     // ------------------------------------------------------------------

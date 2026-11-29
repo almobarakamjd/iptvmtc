@@ -490,7 +490,8 @@ final class AiDoctor {
                     + "intent: يشغّل أي نشاط أو يرسل بثاً (value نص JSON بمفاتيح action وdata وpackage وclass و"
                     + "category وextras وtype، وtype يساوي broadcast للبث). "
                     + "shell: ينفّذ أمر صدفة بصلاحيات التطبيق (getprop، pm list packages، ls، cat) ويعيد ناتجه. "
-                    + "install_apk: ينزّل ملف APK من الرابط value ويفتح تثبيته، ثم تظهر شاشة تأكيد النظام "
+                    + "install_apk: ينزّل ملف APK من الرابط value ويفتح تثبيته (target يساوي view لطريقة التثبيت "
+                    + "الثانية إن رفض مثبّت الجهاز الأولى برسالة تحليل الحزمة)، ثم تظهر شاشة تأكيد النظام "
                     + "فتضغط «تثبيت» بـclick.",
                     devProps, "action", "target", "value", "why"));
 
