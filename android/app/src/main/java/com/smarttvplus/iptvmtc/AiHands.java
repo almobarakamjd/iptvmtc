@@ -94,21 +94,21 @@ final class AiHands {
             int c = ask(app, value.trim(), why);
             RemoteLog.log("hands", "ask_permission consent=" + c + " plan=" + cut(value, 400));
             if (c < 0) return NO_WAY;
-            if (c == 0) return "رفض أبو فيصل هذه المجموعة (أو انتهت مهلة الاستئذان). لا تنفّذ شيئاً منها، واسأله ماذا يريد.";
+            if (c == 0) return "رفض المستخدم هذه المجموعة (أو انتهت مهلة الاستئذان). لا تنفّذ شيئاً منها، واسأله ماذا يريد.";
             allowAll = true;
             JSONObject a = new JSONObject();
             a.put("action", "استئذان");
             a.put("reason", cut(value.trim(), 300));
             a.put("result", "وافق");
             actions.put(a);
-            return "وافق أبو فيصل. نفّذ خطوات هذه المجموعة كلها بلا سؤال آخر. وما خرج عمّا وصفتَه فاستأذن له بمجموعة جديدة.";
+            return "وافق المستخدم. نفّذ خطوات هذه المجموعة كلها بلا سؤال آخر. وما خرج عمّا وصفتَه فاستأذن له بمجموعة جديدة.";
         }
 
         String desc = describe(svc, action, target, value);
         int consent = ask(app, desc, why);
         RemoteLog.log("hands", action + " target=" + target + " value=" + cut(value, 200) + " consent=" + consent);
         if (consent < 0) return NO_WAY;
-        if (consent == 0) return "رفض أبو فيصل هذا الإجراء (أو انتهت مهلة الاستئذان). لا تكرره، واسأله ماذا يريد.";
+        if (consent == 0) return "رفض المستخدم هذا الإجراء (أو انتهت مهلة الاستئذان). لا تكرره، واسأله ماذا يريد.";
 
         Thread.sleep(350);   // لتزول نافذة الاستئذان ويعود التركيز لما تحتها
         String res;

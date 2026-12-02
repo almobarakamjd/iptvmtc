@@ -3122,8 +3122,8 @@
     }
     var chat = st.chat || [];
     if (chat.length && !st.running) {
-      add('🆕 محادثة جديدة <span class="sub">تمسح هذه الرسائل</span>',
-        function () { AndroidAi.clearChat(); renderChat(); });
+      add('🗑 مسح المحادثة <span class="sub">يمسح كل ما دار بينك وبين المساعد من هذا الجهاز، وتبدأ محادثة جديدة</span>',
+        function () { AndroidAi.clearChat(); toast('مُسحت المحادثة'); renderChat(); });
     }
     if (!chat.length) add('اكتب أو قل ما تريد: مشكلة تراها، سؤالاً، أو أمراً للتلفاز (مثل: شغّل قناة الإخبارية، القناة التالية، دوّر على فيلم كذا، ارفع الصوت، افتح يوتيوب).', null, 'ai-line ai-q');
     // مجموعات: رسالة المستخدم وما تلاها من ردّ، الأحدث أولاً
@@ -3171,6 +3171,10 @@
       add('💬 محادثة مع المساعد <span class="sub">اكتب له ما تريد ويردّ عليك، ويذكر ما سبق من الحوار</span>', openChat);
       add('🔍 افحص التطبيق الآن <span class="sub">يدرس السجلّ والشبكة والاشتراك ويكتب تقريراً</span>',
         function () { start('check'); });
+    }
+    if ((st.chat || []).length && !st.running) {
+      add('🗑 مسح المحادثة <span class="sub">يمسح كل ما دار بينك وبين المساعد (' + st.chat.length + ' رسالة)</span>',
+        function () { AndroidAi.clearChat(); toast('مُسحت المحادثة'); renderAi(true); });
     }
     add('🔁 الفحص التلقائي عند الأخطاء: <span class="sub">' +
       (st.auto ? 'مفعّل (4 مرات في اليوم على الأكثر)' : 'متوقف') + '</span>',
@@ -3275,7 +3279,7 @@
             : vp.filter(function (p) { return normName(p.name) === want; })[0] ||
               vp.filter(function (p) { return want && normName(p.name).indexOf(want) >= 0; })[0];
           if (!tp) return 'لم يُنفَّذ: لا اشتراك بهذا الاسم أو الرقم؛ استعمل list_profiles';
-          if (tp.pinHash) return 'لم يُنفَّذ: «' + tp.name + '» محمي بكلمة مرور؛ يفتحه أبو فيصل بنفسه من شاشة الاشتراكات';
+          if (tp.pinHash) return 'لم يُنفَّذ: «' + tp.name + '» محمي بكلمة مرور؛ يفتحه المستخدم بنفسه من شاشة الاشتراكات';
           if (kb.open) return 'لم يُنفَّذ: لوحة المفاتيح مفتوحة الآن';
           if (current && current.id === tp.id) return '«' + tp.name + '» هو المفتوح الآن أصلاً';
           if ($('screen-ai').classList.contains('hidden')) openProfile(tp);
@@ -3403,7 +3407,7 @@
               openSeriesEpisodes(it, info);
               screenStack.pop();
               screenStack.push(function () { renderChat(); });
-              done('فُتحت شاشة حلقات «' + it.name + '» (' + eps.length + ' حلقة في ' + Object.keys(seasons).length + ' موسم) ليختار أبو فيصل الحلقة');
+              done('فُتحت شاشة حلقات «' + it.name + '» (' + eps.length + ' حلقة في ' + Object.keys(seasons).length + ' موسم) ليختار المستخدم الحلقة');
             }, function (e) { done('لم يُنفَّذ: تعذّر جلب حلقات المسلسل: ' + e); });
           });
         }
