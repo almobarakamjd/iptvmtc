@@ -7,9 +7,9 @@
     "mobileUrl": "https://github.com/almobarakamjd/iptvmtc/releases/download/v1.0.0/myTvMobile.apk"
   },
   "player": {
-    "versionCode": 15,
-    "versionName": "1.5.7",
+    "versionCode": 16,
+    "versionName": "1.5.8",
     "url": "https://github.com/almobarakamjd/iptvmtc/releases/download/v1.0.0/PlayerPlus.apk",
-    "notes": "يبلّغ myTv+ بالقناة المعروضة ليقلّب المساعد منها."
+    "notes": "خلفية الترجمة: نصف شفافة أو غير شفافة أو شفافة، وضبط يدوي لمزامنة الصوت والصورة."
   }
 }
