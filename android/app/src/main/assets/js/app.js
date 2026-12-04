@@ -3122,8 +3122,8 @@
     }
     var chat = st.chat || [];
     if (chat.length && !st.running) {
-      add('🗑 مسح المحادثة <span class="sub">يمسح كل ما دار بينك وبين المساعد من هذا الجهاز، وتبدأ محادثة جديدة</span>',
-        function () { AndroidAi.clearChat(); toast('مُسحت المحادثة'); renderChat(); });
+      add('🗑 مسح المحادثة',
+        function () { AndroidAi.clearChat(); toast('مُسحت المحادثة'); renderChat(); }, 'ai-small');
     }
     if (!chat.length) add('اكتب أو قل ما تريد: مشكلة تراها، سؤالاً، أو أمراً للتلفاز (مثل: شغّل قناة الإخبارية، القناة التالية، دوّر على فيلم كذا، ارفع الصوت، افتح يوتيوب).', null, 'ai-line ai-q');
     // مجموعات: رسالة المستخدم وما تلاها من ردّ، الأحدث أولاً
@@ -3173,8 +3173,8 @@
         function () { start('check'); });
     }
     if ((st.chat || []).length && !st.running) {
-      add('🗑 مسح المحادثة <span class="sub">يمسح كل ما دار بينك وبين المساعد (' + st.chat.length + ' رسالة)</span>',
-        function () { AndroidAi.clearChat(); toast('مُسحت المحادثة'); renderAi(true); });
+      add('🗑 مسح المحادثة (' + st.chat.length + ' رسالة)',
+        function () { AndroidAi.clearChat(); toast('مُسحت المحادثة'); renderAi(true); }, 'ai-small');
     }
     add('🔁 الفحص التلقائي عند الأخطاء: <span class="sub">' +
       (st.auto ? 'مفعّل (4 مرات في اليوم على الأكثر)' : 'متوقف') + '</span>',

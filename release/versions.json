@@ -1,9 +1,9 @@
 {
   "mytv": {
-    "versionCode": 32,
-    "versionName": "1.7.16",
+    "versionCode": 33,
+    "versionName": "1.7.17",
     "url": "https://github.com/almobarakamjd/iptvmtc/releases/download/v1.0.0/SmartTVPlus.apk",
-    "notes": "زر «مسح المحادثة» مع المساعد، والمساعد يدخل صفحات الإعدادات من الصفحة الرئيسية بنداً بنداً.",
+    "notes": "إصلاح «تعذر الاتصال بالسيرفر» في الاشتراك الأول على تلفاز TCL، وتصغير زر «مسح المحادثة».",
     "mobileUrl": "https://github.com/almobarakamjd/iptvmtc/releases/download/v1.0.0/myTvMobile.apk"
   },
   "player": {

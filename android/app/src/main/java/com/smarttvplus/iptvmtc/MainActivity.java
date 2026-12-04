@@ -62,7 +62,13 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
 
         WebView.setWebContentsDebuggingEnabled(true);
-        web.setWebViewClient(new WebViewClient());
+        // طلبات واجهة الاشتراك تُنفَّذ باتصال أندرويد المباشر: WebView على TCL يحوّلها إلى https فيحجبها CORS.
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
+                return XtreamProxy.intercept(request);
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage cm) {
