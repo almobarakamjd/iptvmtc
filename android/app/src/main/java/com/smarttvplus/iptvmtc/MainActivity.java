@@ -62,7 +62,13 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
 
         WebView.setWebContentsDebuggingEnabled(true);
-        web.setWebViewClient(new WebViewClient());
+        webUserAgent = s.getUserAgentString();
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, android.webkit.WebResourceRequest rq) {
+                return nativeXtream(rq);
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage cm) {
@@ -92,6 +98,71 @@ public class MainActivity extends Activity {
         // تثبيت Player+ إن لم يكن مثبّتاً، وتحديث التطبيقين — بعد ظهور الواجهة بقليل
         updates = new UpdateManager(this);
         web.postDelayed(() -> updates.check(false), 4000);
+    }
+
+    private static volatile String webUserAgent;
+
+    /**
+     * طلبات Xtream (player_api.php) تُنفَّذ من كود أندرويد لا من شبكة WebView (2026-12-04).
+     * السبب من سجلّ TCL: WebView يحوّل أحياناً http://online1494.org إلى https من عنده، وhttps هناك يرد 404
+     * بلا ترويسة CORS، فتفشل كل القوائم بـ«تعذر الاتصال بالسيرفر» حتى يُعاد تشغيل التلفاز، بينما الطلب نفسه
+     * عبر HttpURLConnection ينجح في اللحظة ذاتها (فحص الاشتراك في AiDoctor). الاعتراض يسبق شبكة WebView
+     * فلا يقع التحويل، والرد يُمرَّر بثّاً (لا يُحمَّل في الذاكرة) مع ترويسة CORS. عند أي فشل نرجع null
+     * فيكمل WebView بطريقته القديمة.
+     */
+    private static android.webkit.WebResourceResponse nativeXtream(android.webkit.WebResourceRequest rq) {
+        java.net.HttpURLConnection c = null;
+        String host = "?", action = "account";
+        try {
+            Uri u = rq.getUrl();
+            String path = u.getPath();
+            if (!"GET".equals(rq.getMethod()) || !"http".equals(u.getScheme())
+                    || path == null || !path.endsWith("/player_api.php")) return null;
+            host = String.valueOf(u.getHost());
+            String a = u.getQueryParameter("action");
+            if (a != null) action = a;
+            String url = u.toString();
+            int code = 0;
+            for (int hop = 0; hop < 4; hop++) {
+                c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(180000); // القوائم الكاملة قد تتأخر (BULK_TIMEOUT في xtream.js)
+                if (webUserAgent != null) c.setRequestProperty("User-Agent", webUserAgent);
+                code = c.getResponseCode();
+                String loc = c.getHeaderField("Location");
+                if (code < 300 || code >= 400 || loc == null) break;
+                // تحويل حقيقي من السيرفر: نتبعه نحن (حتى بين http وhttps) ونسجّل وجهته بلا بيانات الدخول
+                String next = new java.net.URL(new java.net.URL(url), loc).toString();
+                RemoteLog.log("net", "xtream " + action + " redirect " + code + " host=" + host + " -> "
+                        + Uri.parse(next).getScheme() + "://" + Uri.parse(next).getHost());
+                c.disconnect();
+                c = null;
+                url = next;
+            }
+            if (c == null || (code >= 300 && code < 400)) return null;
+            if (code != 200) RemoteLog.log("net", "xtream " + action + " native http=" + code + " host=" + host
+                    + " server=" + c.getHeaderField("Server"));
+            java.io.InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in == null) in = new java.io.ByteArrayInputStream(new byte[0]);
+            final java.net.HttpURLConnection conn = c;
+            java.io.InputStream body = new java.io.FilterInputStream(in) {
+                @Override
+                public void close() throws java.io.IOException {
+                    try { super.close(); } finally { conn.disconnect(); }
+                }
+            };
+            java.util.Map<String, String> h = new java.util.HashMap<>();
+            h.put("Access-Control-Allow-Origin", "*");
+            h.put("Cache-Control", "no-store");
+            String reason = c.getResponseMessage();
+            if (reason == null || reason.trim().isEmpty()) reason = code == 200 ? "OK" : "Error";
+            return new android.webkit.WebResourceResponse("application/json", "UTF-8", code, reason, h, body);
+        } catch (Exception e) {
+            if (c != null) c.disconnect();
+            RemoteLog.log("net", "xtream " + action + " native failed host=" + host + " " + e);
+            return null;
+        }
     }
 
     /* إذن تخزين خارجي — لازم لحفظ رمز النسخة الاحتياطية بملف يبقى حتى بعد حذف/إعادة تثبيت

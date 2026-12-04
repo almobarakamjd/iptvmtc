@@ -19,8 +19,8 @@ android {
         applicationId 'com.smarttvplus.iptvmtc'
         minSdk 26          // أندرويد 8 فأعلى: مكتبة Claude تتطلبه (كان 21). MTC أندرويد 9 وTCL أندرويد 12
         targetSdk 34
-        versionCode 32
-        versionName '1.7.16'
+        versionCode 33
+        versionName '1.7.17'
         buildConfigField 'String', 'ANTHROPIC_API_KEY', '"' + aiKey + '"'
     }
 
